@@ -3,6 +3,7 @@
 the ones that changed over switch/ here.
 
     tools/build-dlls.py [--autorun PATH] [--allow-dirty] [--no-build] [--all]
+                        [--since COMMIT] [--ignore PATH]
 
 The repository is a submodule of Autorun (horizon-dlls/), and the Wine it
 builds from is the Autorun checkout around it; --autorun names another. The
@@ -375,7 +376,7 @@ def build_audio_drivers(scratch):
 
 def build_fex(scratch):
     run('sh', tools / 'build-fex.sh')
-    payload = horizon_wine / 'toolchains/build-fex-2609-horizon/payload'
+    payload = horizon_wine / 'toolchains/build-fex-2612.1-horizon/payload'
     manifest = json.loads((payload / 'fex-manifest.json').read_text())
     return [dict(file=payload / name, name=name, path='drive_c/windows/system32',
                  arch='arm64ec' if 'arm64ec' in name else 'aarch64') for name in ('libarm64ecfex.dll', 'libwow64fex.dll')] + \
@@ -503,6 +504,10 @@ def main():
     parser.add_argument('--allow-dirty', action='store_true', help='build from uncommitted sources, for trying it')
     parser.add_argument('--no-build', action='store_true', help='use what is built already')
     parser.add_argument('--all', action='store_true', help='rebuild everything, as for a new toolchain')
+    parser.add_argument('--since', metavar='COMMIT', help='what the files here were built from, for when the '
+                        'manifest names a commit that Autorun\'s history does not have any more')
+    parser.add_argument('--ignore', metavar='PATH', action='append', default=[], help='a changed file that changes '
+                        'nothing that is built, such as a header with one more prototype in it')
     parser.add_argument('--ref', default='main', help='repository branch that will publish the DLLs')
     parser.add_argument('--jobs', type=int, default=os.cpu_count() or 1)
     args = parser.parse_args()
@@ -528,8 +533,11 @@ def main():
         print(f'warning: {commit[:8]} is not pushed; push it before publishing, the manifest points there')
 
     # What changed since the files here were built decides what is rebuilt.
-    base = previous['source']['commit'] if previous else None
+    base = args.since or (previous['source']['commit'] if previous else None)
     changed = None if args.all else changed_since(base, args.allow_dirty)
+    if changed is not None:
+        assert changed >= set(args.ignore), f'not changed: {", ".join(sorted(set(args.ignore) - changed))}'
+        changed -= set(args.ignore)
     if changed is None:
         print(f'rebuilding everything: {"asked to" if args.all else f"no build to compare with ({base})"}')
     elif changed & EVERYTHING:
@@ -542,6 +550,10 @@ def main():
     native_table, wow64_table = static_unix_libs()
     iface = interfaces()
 
+    # A module built from other sources says what it shares with the runtime there too.
+    def extra_features(name):
+        return [iface[name.lower()]] if name.lower() in iface else []
+
     def features_of(arch, lower):
         features = []
         if arch == 'aarch64' and lower in native_table:
@@ -549,8 +561,9 @@ def main():
         if arch == 'i386' and lower in wow64_table:
             features.append(f'unixlib32:{lower}')
         # The interface a module shares with the runtime matters where it calls
-        # in: what a table names, and the native ntdll and win32u's syscalls.
-        if lower in iface and (features or (arch == 'aarch64' and lower in ('ntdll.dll', 'win32u.dll'))):
+        # in: what a table names, the native ntdll and win32u's syscalls, and
+        # wow64, which has the CPU module and the runtime stop a 32-bit thread.
+        if lower in iface and (features or (arch == 'aarch64' and lower in ('ntdll.dll', 'win32u.dll', 'wow64.dll'))):
             features.append(iface[lower])
         return features
 
@@ -605,7 +618,7 @@ def main():
                 entries.append(dict(arch=f['arch'], name=f['name'], path=f['path'], module_dir=None,
                                     origin=extra['origin'], sources=extra['sources'], libs=[],
                                     category=extra['category'], license=extra['license'], built=False,
-                                    features=[], extra=extra['key'], pin=digest))
+                                    features=extra_features(f['name']), extra=extra['key'], pin=digest))
             extra_licenses.update({name: None for name in (previous or {}).get('licenses', {}).get(extra['key'], [])})
             licenses_in[extra['key']] = (previous or {}).get('licenses', {}).get(extra['key'], [])
             continue
@@ -619,8 +632,8 @@ def main():
                 licenses_in[extra['key']].append(title)
                 continue
             entries.append(dict(item, module_dir=None, origin=extra['origin'], sources=extra['sources'], libs=[],
-                                category=extra['category'], license=extra['license'], built=True, features=[],
-                                classes=[], extra=extra['key'], pin=digest))
+                                category=extra['category'], license=extra['license'], built=True,
+                                features=extra_features(item['name']), classes=[], extra=extra['key'], pin=digest))
 
     names = [(e['path'], e['name'].lower()) for e in entries]
     assert len(set(names)) == len(names), 'a file is built twice'
@@ -758,7 +771,7 @@ def main():
             shutil.copy2(source, repo / 'LICENSES' / name)
         assert (repo / 'LICENSES' / name).is_file(), f'the license {name} is neither here nor built'
     (repo / 'NOTICE.md').write_text(write_notice(manifest, wine_licenses, extra_licenses))
-    (repo / 'README.md').write_text(readme(manifest))
+    (repo / 'README.md').write_text(readme((repo / 'README.md').read_text(), manifest))
 
     new = [f for f in files if f['sha256'] != earlier.get(f"{f['path']}/{f['name']}", {}).get('sha256')]
     for category, _, _ in CATEGORIES:
@@ -823,97 +836,12 @@ def write_notice(manifest, licenses, extra_licenses):
         lines.append('No file here was changed since the Wine import.')
     return '\n'.join(lines) + '\n'
 
-def readme(manifest):
+def readme(text, manifest):
+    """README.md with the categories the manifest has; the rest is written by hand."""
+    head = '| Category | What it covers |\n|---|---|\n'
     table = '\n'.join(f'| `{name}` | {description} |' for name, description in manifest['categories'].items())
-    return f'''# autorun-horizon-dlls
-
-The Windows side of [Autorun](https://github.com/autorunhq/autorun), the
-Windows compatibility layer for the Nintendo Switch: every module in
-`system32` (ARM64X) and `syswow64` (i386), built from Autorun's Wine, with
-FEX's CPU modules and the bundled DXVK and VKD3D-Proton. Autorun downloads
-them itself; nothing here needs to be copied by hand.
-
-**Without a network:** download this repository (Code, Download ZIP) and copy
-its `switch` folder to the root of the SD card, merging folders.
-
-Every Wine file is built from Wine, some with changes for Horizon; `NOTICE.md`
-says which, and where their source is. None of it is Microsoft's.
-The shared compatibility payload also includes standalone XLiveLess and PhysX.
-
-## Layout
-
-The repository is laid out as the SD card is: `switch/wine/drive_c/` holds the
-files, and `switch/wine/horizon-dlls/` the manifest that describes them and
-`classes.reg`, the COM classes they serve, which the runtime loads.
-`compressed/` holds each file again, zlib-compressed, which is what Autorun
-downloads: a fifth of the size, since the ARM64X modules are laid out in
-64 KiB blocks that are mostly padding.
-
-## Categories
-
-Each file belongs to the part of Windows it is, whatever program uses it:
-
-| Category | What it covers |
-|---|---|
-{table}
-
-## manifest.json
-
-Autorun reads the manifest from the published branch, and a card keeps the one
-it installed from in the same place.
-
-```
-schema        format version; Autorun ignores a manifest it does not know
-flavor        the runtimes the files are for (arm64x: the x86 and AMD64 ones)
-source        repo, commit and Wine version everything was built from
-categories    name and description of each category
-licenses      the license texts each separately built component brings
-files[]       one per file:
-  name, path  where it goes, relative to switch/wine
-  arch        i386, aarch64 (ARM64X), arm64ec or x86_64
-  category    the part of Windows it belongs to
-  version     this file's own version; it changes only when its bytes do
-  size, sha256, url
-              the file and how to check it; url is its raw path on the
-              published branch
-  compressed  encoding (zlib), size, sha256 and url of the copy to download,
-              which unpacks to the file
-  source      repo, the commit it was built from, origin (wine, autorun, fex,
-              dxvk, vkd3d-proton), the source paths, whether they changed
-              since Wine was imported, and for a file built from other
-              sources the digest of its recipe
-  license     SPDX expression
-  requires    flavor, and the features the runtime has to report for the
-              file: unixlib:<name> / unixlib32:<name> for a module the
-              runtime's unix-call tables name, iface:<name>:<hash> for the
-              headers it shares with the runtime. Autorun leaves a file its
-              runtime does not satisfy as it is.
-  classes[]   COM classes the file serves (clsid, name, threading)
-```
-
-## Building
-
-This repository is a submodule of Autorun, at `horizon-dlls/`, and builds from
-the Wine in the Autorun checkout around it:
-
-```
-git submodule update --init horizon-dlls
-horizon-dlls/tools/build-dlls.py
-```
-
-It builds in Autorun's `horizon-wine/build-wine-amd64-pe`, configured as
-`build-amd64-components.sh` does, and writes over `switch/` only what changed
-since the commit the manifest names: a Wine module whose sources, headers,
-import libraries or build tools changed, as Wine's make knows them, and a file
-built from other sources whose recipe or inputs changed. The rest keep their
-bytes and versions. `--all` rebuilds everything. FEX, DXVK and VKD3D-Proton are
-built by `tools/build-fex.sh`, `tools/build-dxvk.py` and `tools/build-vkd3d.py`
-from their pinned releases; FEX's Horizon patch and the ABI it shares with the
-runtime stay in Autorun's `horizon-wine/fex`, and the headers a Wine module
-shares with the runtime are listed in `horizon-wine/runtime-interfaces.json`.
-Commit and push here, then commit the new `horizon-dlls` in Autorun, so each
-Autorun commit names the DLLs that go with it.
-'''
+    start = text.index(head) + len(head)
+    return text[:start] + table + text[text.index('\n\n', start):]
 
 if __name__ == '__main__':
     main()

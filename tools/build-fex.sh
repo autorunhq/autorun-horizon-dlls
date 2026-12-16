@@ -6,10 +6,10 @@ here="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 autorun="${AUTORUN:-$(git -C "$here" rev-parse --show-superproject-working-tree)}"
 [ -n "$autorun" ] || { echo "Not inside an Autorun checkout; set AUTORUN." >&2; exit 1; }
 horizon_wine="$autorun/horizon-wine"
-source_dir="${WINE_NX_FEX_DIR:-$horizon_wine/toolchains/fex-2609}"
-build="${WINE_NX_FEX_BUILD_DIR:-$horizon_wine/toolchains/build-fex-2609-horizon}"
+source_dir="${WINE_NX_FEX_DIR:-$horizon_wine/toolchains/fex-2612.1}"
+build="${WINE_NX_FEX_BUILD_DIR:-$horizon_wine/toolchains/build-fex-2612.1-horizon}"
 wow64_build="$build-wow64"
-revision=395b132f346b1a45def246d10c52245edba1ef02
+revision=89de358992ff7d14a789010f320d067866d9697d
 patch="$horizon_wine/fex/horizon.patch"
 
 if [ -n "${WINE_NX_LLVM_MINGW:-}" ]; then
@@ -62,7 +62,7 @@ build_module()
     cmake -S "$source_dir" -B "$1" -G Ninja \
         -DCMAKE_TOOLCHAIN_FILE="$source_dir/Data/CMake/toolchain_mingw.cmake" \
         -DMINGW_TRIPLE="$2" -DCMAKE_BUILD_TYPE=Release \
-        -DOVERRIDE_VERSION=FEX-2609 -DOVERRIDE_HASH="$revision" \
+        -DOVERRIDE_VERSION=FEX-2612.1 -DOVERRIDE_HASH="$revision" \
         -DENABLE_LTO=OFF -DBUILD_TESTING=OFF -DBUILD_FEXCONFIG=OFF \
         -DENABLE_JEMALLOC_GLIBC_ALLOC=OFF -DENABLE_OFFLINE_TELEMETRY=OFF -DTUNE_CPU=none \
         -DFEX_HORIZON=ON -DFEX_HORIZON_ABI_DIR="$horizon_wine/fex"

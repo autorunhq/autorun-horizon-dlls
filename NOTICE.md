@@ -1,6 +1,6 @@
 # autorun-horizon-dlls
 
-Built from Wine 11.18 as carried by https://github.com/autorunhq/autorun at commit `97422507a2bc8100c6ba32a13828109a340e9131`. The source of every file is there, under the paths its manifest entry lists.
+Built from Wine 11.18 as carried by https://github.com/autorunhq/autorun at commit `4ae5842693a963cb71c61fe234261e977ee4a657`. The source of every file is there, under the paths its manifest entry lists.
 
 | Component | License | Text |
 |---|---|---|
@@ -455,6 +455,7 @@ Changed since the Wine import, or Autorun's own:
 - `drive_c/windows/system32/winedbg.exe`: programs/winedbg, libs/capstone
 - `drive_c/windows/system32/winedevice.exe`: programs/winedevice
 - `drive_c/windows/system32/winedmo.dll`: dlls/winedmo
+- `drive_c/windows/system32/winegstreamer.dll`: dlls/winegstreamer
 - `drive_c/windows/system32/winehid.sys`: dlls/winehid.sys
 - `drive_c/windows/system32/winemenubuilder.exe`: programs/winemenubuilder
 - `drive_c/windows/system32/winenxaudio.drv`: horizon-wine/source/audio_driver.c
@@ -476,7 +477,7 @@ Changed since the Wine import, or Autorun's own:
 - `drive_c/windows/system32/wkscli.dll`: dlls/wkscli
 - `drive_c/windows/system32/wldap32.dll`: dlls/wldap32, libs/ldap
 - `drive_c/windows/system32/wldp.dll`: dlls/wldp
-- `drive_c/windows/system32/wmadmod.dll`: dlls/wmadmod
+- `drive_c/windows/system32/wmadmod.dll`: dlls/wmadmod, dlls/winegstreamer
 - `drive_c/windows/system32/wmic.exe`: programs/wmic
 - `drive_c/windows/system32/wmilib.sys`: dlls/wmilib.sys
 - `drive_c/windows/system32/wminet_utils.dll`: dlls/wminet_utils
@@ -953,6 +954,7 @@ Changed since the Wine import, or Autorun's own:
 - `drive_c/windows/syswow64/winedbg.exe`: programs/winedbg, libs/capstone
 - `drive_c/windows/syswow64/winedevice.exe`: programs/winedevice
 - `drive_c/windows/syswow64/winedmo.dll`: dlls/winedmo
+- `drive_c/windows/syswow64/winegstreamer.dll`: dlls/winegstreamer
 - `drive_c/windows/syswow64/winehid.sys`: dlls/winehid.sys
 - `drive_c/windows/syswow64/winenxaudio.drv`: horizon-wine/source/audio_driver.c
 - `drive_c/windows/syswow64/wineps.drv`: dlls/wineps.drv
@@ -974,7 +976,7 @@ Changed since the Wine import, or Autorun's own:
 - `drive_c/windows/syswow64/wkscli.dll`: dlls/wkscli
 - `drive_c/windows/syswow64/wldap32.dll`: dlls/wldap32, libs/ldap
 - `drive_c/windows/syswow64/wldp.dll`: dlls/wldp
-- `drive_c/windows/syswow64/wmadmod.dll`: dlls/wmadmod
+- `drive_c/windows/syswow64/wmadmod.dll`: dlls/wmadmod, dlls/winegstreamer
 - `drive_c/windows/syswow64/wmic.exe`: programs/wmic
 - `drive_c/windows/syswow64/wmilib.sys`: dlls/wmilib.sys
 - `drive_c/windows/syswow64/wminet_utils.dll`: dlls/wminet_utils
@@ -1035,5 +1037,3 @@ Changed since the Wine import, or Autorun's own:
 - `drive_c/windows/syswow64/xinputuap.dll`: dlls/xinputuap, dlls/xinput1_3
 - `drive_c/windows/syswow64/xmllite.dll`: dlls/xmllite
 - `drive_c/windows/syswow64/xpsprint.dll`: dlls/xpsprint
-- `drive_c/windows/system32/winegstreamer.dll`: dlls/winegstreamer
-- `drive_c/windows/syswow64/winegstreamer.dll`: dlls/winegstreamer
